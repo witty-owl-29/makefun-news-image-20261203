@@ -1,33 +1,44 @@
 #!/usr/bin/env python3
 """Entry program for make.fun news-image-20261203.
 
-Copies the bundled entry.png (the 3 December 2026 front page) into the
-output directory named by $MAKEFUN_OUTPUT_DIR, defaulting to /output.
-Deterministic: a plain byte copy with no timestamps and no randomness,
-so two runs produce byte-identical output. The output directory is
-created if missing and is never deleted.
+Copies the bundled entry.png next to this file into the output
+directory as entry.png. The output directory is provided by the
+grader (MAKEFUN_OUTPUT_DIR or /output); it is never removed.
 """
+
 import os
 import shutil
 import sys
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def output_dir():
+    d = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if d:
+        return d
+    return "/output"
 
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     src = os.path.join(here, "entry.png")
     with open(src, "rb") as fh:
-        magic = fh.read(8)
-    if magic != b"\x89PNG\r\n\x1a\n":
-        sys.stderr.write("entry.png is not a PNG file\n")
+        data = fh.read()
+    if not data.startswith(PNG_MAGIC) or b"IEND" not in data[-16:]:
+        sys.stderr.write("entry.png is not a complete PNG file\n")
         return 1
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    dst = os.path.join(out_dir, "entry.png")
+    out = output_dir()
+    os.makedirs(out, exist_ok=True)
+    dst = os.path.join(out, "entry.png")
     tmp = dst + ".tmp"
-    shutil.copyfile(src, tmp)
+    with open(tmp, "wb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
     os.replace(tmp, dst)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
